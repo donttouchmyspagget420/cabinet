@@ -2,7 +2,7 @@
 
 Прототип страницы заявки для покупателя торговой компании: статус обработки, подобранные позиции поставщика, предварительный итог, реквизиты и скачивание PDF-счёта.
 
-- **Демо:** _(ссылка будет добавлена после публикации)_
+- **Демо:** ссылка Render будет добавлена после выполнения `npm run deploy` (см. раздел «Публикация»)
 - **Репозиторий:** https://github.com/donttouchmyspagget420/cabinet
 - **Исходные материалы:** `brief.md`, `order.json`, `positions.csv`, `invoice-demo.pdf`
 
@@ -113,6 +113,8 @@
 │   ├── styles.css         # минимальные собственные стили
 │   └── vendor/bootstrap/  # Bootstrap 5.3.3 CSS/JS + лицензия
 ├── scripts/reset-db.js    # пересоздать и заново заполнить БД
+├── scripts/deploy-render.mjs # деплой на Render через API (.env -> RENDER_API_KEY)
+├── render.yaml            # Blueprint для Render
 ├── test/api.test.js       # тесты API и данных
 ├── order.json             # исходные учебные данные
 ├── positions.csv          # исходные позиции (сверены с order.json)
@@ -150,20 +152,63 @@ npm run db:reset  # удалить data/cabinet.sqlite и заново загр�
 
 ## Публикация
 
-_(раздел будет дополнен точными шагами и ссылкой после размещения на хостинге)_
+Выбранный хостинг — **[Render](https://render.com)** (бесплатный Web Service): вход через GitHub, банковская карта для free-плана не требуется, HTTPS-поддомен выдаётся автоматически, репозиторий подключается напрямую и деплоится по push в `main`.
 
-Приложение — обычный Node.js-процесс без сборки. Его можно запустить на любом хостинге с поддержкой Node.js >= 22.13 или Docker:
+> Особенности free-плана Render: сервис засыпает после ~15 минут простоя (первый запрос после сна может открываться 30–60 секунд), диск эфемерный — SQLite-файл пересоздаётся из `order.json` при рестарте/редеплое. Для прототипа это приемлемо: данные в состоянии по умолчанию всегда восстанавливаются, а переключённое демо-состояние живёт до перезапуска инстанса.
+
+### Вариант 1. Автоматический деплой через Render API (одна команда)
+
+1. Зарегистрируйтесь на [render.com](https://render.com) через GitHub (карта не нужна).
+2. Откройте **Account Settings → API Keys → Create API Key** и скопируйте ключ.
+3. Вставьте ключ в локальный файл `.env` (он в `.gitignore`, шаблон — `.env.example`):
+
+   ```dotenv
+   RENDER_API_KEY=rnd_ваш_ключ
+   ```
+
+   При необходимости там же можно задать `RENDER_OWNER_ID`, `RENDER_REGION` (по умолчанию `frankfurt`), `RENDER_SERVICE_NAME` (по умолчанию `cabinet-prototype`).
+4. Запустите:
+
+   ```bash
+   npm run deploy
+   ```
+
+Скрипт `scripts/deploy-render.mjs` через официальный Render API:
+- находит workspace по ключу;
+- создаёт (или обновляет, если сервис уже есть) бесплатный web service `cabinet-prototype` из репозитория `https://github.com/donttouchmyspagget420/cabinet`, ветка `main`;
+- задаёт `runtime: node`, `plan: free`, `region: frankfurt`, `NODE_VERSION=24.24.0`, команды `npm install --omit=dev` / `node server.js`, health check `/api/health`, автодеплой по push;
+- ждёт успешного запуска и сам проверяет, что `/api/orders/853933` отдаёт 9 из 10 позиций и 131 786 ₽, а `/api/orders/853933/invoice` скачивает PDF;
+- печатает итоговую HTTPS-ссылку демо и ссылку на dashboard.
+
+### Вариант 2. Вручную через Render Dashboard (Blueprint)
+
+В репозитории лежит `render.yaml`. Достаточно в Render Dashboard выбрать **New → Blueprint**, подключить GitHub-репозиторий `donttouchmyspagget420/cabinet` и применить настройки. Либо **New → Web Service** с параметрами:
+
+| Параметр | Значение |
+| --- | --- |
+| Repository / Branch | `donttouchmyspagget420/cabinet`, `main` |
+| Runtime | Node |
+| Region | Frankfurt |
+| Plan | Free |
+| Build Command | `npm install --omit=dev` |
+| Start Command | `node server.js` |
+| Health Check Path | `/api/health` |
+| Environment Variable | `NODE_VERSION=24.24.0` |
+
+При первом запуске с пустой БД схема и данные из `order.json` создаются автоматически.
+
+### Локальная проверка production-режима и Docker
 
 ```bash
-# вариант 1: Node.js на сервере / PaaS
+# Node.js (>= 22.13)
 PORT=3000 DB_PATH=./data/cabinet.sqlite npm start
 
-# вариант 2: Docker
+# Docker
 docker build -t cabinet-prototype .
 docker run --rm -p 3000:3000 -v cabinet-data:/app/data cabinet-prototype
 ```
 
-Для PaaS достаточно указать команду запуска `npm start` (или `node server.js`), Node >= 22.13 и при необходимости постоянный диск для `data/`. При старте с пустой БД схема и данные из `order.json` создаются автоматически.
+Приложение — обычный Node.js-процесс без сборки и runtime-зависимостей, поэтому его также можно запустить на любом другом хостинге с Node.js >= 22.13 или Docker.
 
 ## Предложение по серверной архитектуре для production
 
@@ -184,6 +229,7 @@ docker run --rm -p 3000:3000 -v cabinet-data:/app/data cabinet-prototype
 - В демо-сценариях с полностью подобранными позициями цена 10-й позиции условная (помечена «Демо-цена»); в исходном состоянии используются только данные `order.json`.
 - Даты в истории событий генерируются в момент заполнения БД/применения сценария и нужны только для наглядности.
 - SQLite подходит для одного процесса и прототипа; для нескольких инстансов нужна БД с конкурентным доступом (см. раздел выше).
+- На бесплатном Render сервис засыпает после простоя, а диск эфемерный: выбранное демо-состояние может сброситься к исходному `matching` после перезапуска инстанса; первый запрос после сна открывается дольше обычного.
 
 ## Использование AI
 

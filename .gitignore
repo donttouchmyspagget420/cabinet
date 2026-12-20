@@ -4,5 +4,6 @@ data/*.sqlite-shm
 data/*.sqlite-wal
 .env
 .env.*
+!.env.example
 .DS_Store
 *.log
