@@ -2,7 +2,8 @@
 
 Прототип страницы заявки для покупателя торговой компании: статус обработки, подобранные позиции поставщика, предварительный итог, реквизиты и скачивание PDF-счёта.
 
-- **Демо:** ссылка Render будет добавлена после выполнения `npm run deploy` (см. раздел «Публикация»)
+- **Демо:** https://cabinet-prototype.onrender.com
+- **Render Dashboard:** https://dashboard.render.com/web/srv-dcju21om7kps73bfcslg
 - **Репозиторий:** https://github.com/donttouchmyspagget420/cabinet
 - **Исходные материалы:** `brief.md`, `order.json`, `positions.csv`, `invoice-demo.pdf`
 
@@ -152,7 +153,9 @@ npm run db:reset  # удалить data/cabinet.sqlite и заново загр�
 
 ## Публикация
 
-Выбранный хостинг — **[Render](https://render.com)** (бесплатный Web Service): вход через GitHub, банковская карта для free-плана не требуется, HTTPS-поддомен выдаётся автоматически, репозиторий подключается напрямую и деплоится по push в `main`.
+Демо опубликовано на **[Render](https://render.com)** (бесплатный Web Service): **https://cabinet-prototype.onrender.com**. Вход через GitHub, банковская карта для free-плана не требуется, HTTPS-поддомен выдаётся автоматически, репозиторий подключён напрямую и деплоится по push в `main`.
+
+Параметры созданного сервиса: `cabinet-prototype` (`srv-dcju21om7kps73bfcslg`), runtime Node `24.24.0`, plan `free`, region `frankfurt`, build `npm install --omit=dev`, start `node server.js`, health check `/api/health`. Проверено на живом сервисе: заявка отдаёт 9 из 10 позиций и 131 786 ₽, PDF-счёт скачивается, демо-сценарии переключаются и сохраняются в SQLite.
 
 > Особенности free-плана Render: сервис засыпает после ~15 минут простоя (первый запрос после сна может открываться 30–60 секунд), диск эфемерный — SQLite-файл пересоздаётся из `order.json` при рестарте/редеплое. Для прототипа это приемлемо: данные в состоянии по умолчанию всегда восстанавливаются, а переключённое демо-состояние живёт до перезапуска инстанса.
 
